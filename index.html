@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-g">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Title will be set by JS --><title>DrishtiCone Dashboard</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js --><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Load Lucide icons --><script src="https://unpkg.com/lucide-react@latest/dist/lucide-react.js"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom styles for eco-theme */
+        :root {
+            --eco-bg: #f3f9f1; /* Light green background */
+            --eco-primary: #228B22; /* Forest green */
+            --eco-secondary: #8B4513; /* Brown */
+            --eco-text: #333333;
+            --eco-card-bg: #ffffff;
+            --optimal-color: #228B22; /* Forest green */
+            --attention-color: #eab308;   /* yellow-500 */
+            --critical-color: #ef4444;  /* red-500 */
+            --moisture-optimal-color: #3b82f6; /* Blue for water */
+        }
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        /* Modal styles */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+
+        /* --- NEW STYLES FOR METRIC CIRCLES --- */
+        .metric-circle {
+            aspect-ratio: 1 / 1;
+            border-radius: 50%;
+            background-color: var(--eco-card-bg);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            text-align: center;
+        }
+        
+        .metric-circle-content {
+            /* This container holds the text, so it's not clipped by overflow:hidden */
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem; /* Padding for text */
+        }
+
+        /* --- FIX: Set all text and icons to black --- */
+        .metric-circle-content h3,
+        .metric-circle-content .value-text,
+        .metric-circle-content .status-text {
+            color: #000; /* Jet black text */
+            transition: none; /* No transition */
+        }
+        .metric-circle-content svg {
+            stroke: #000; /* Jet black icon stroke */
+            color: #000; /* Jet black icon fill */
+            transition: none; /* No transition */
+        }
+
+        /* --- REMOVED .text-on-dark styles --- */
+
+
+        .metric-circle:hover {
+            transform: scale(1.03);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        /* --- NEW: Temperature Heat Shimmer --- */
+        .heat-shimmer {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 1;
+            background: linear-gradient(-45deg, rgba(255,100,100,0.1), rgba(255,200,100,0.05), rgba(255,100,100,0.1), rgba(255,200,100,0.05));
+            background-size: 400% 400%;
+            animation: heat-shimmer-flow 10s ease infinite;
+        }
+
+        @keyframes heat-shimmer-flow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- NEW: Icon Pulse for Critical --- */
+        .icon-critical-pulse {
+            animation: pulse-red 1.5s infinite;
+            transform-origin: center;
+        }
+        @keyframes pulse-red {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+
+        /* --- Wave animation for Moisture --- */
+        .wave-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            width: 100%;
+            height: 100%; /* Full height, we adjust 'top' */
+            top: 100%; /* Start empty */
+            transition: top 0.7s cubic-bezier(0.5, 1, 0.5, 1), background-color 0.3s ease;
+            z-index: 1;
+        }
+
+        .wave {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 100px; /* Height of the wave */
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 100' preserveAspectRatio='none'%3e%3cpath d='M800 56.9C711.3 58.5 670.8 53.7 616.4 53.7C520.4 53.7 455.7 62.3 358.5 62.3C261.3 62.3 200.8 53.7 131.7 53.7C62.6 53.7 0 56.9 0 56.9V100H800V56.9Z' fill='rgba(255,255,255,0.3)'/%3e%3c/svg%3e");
+            background-size: 800px 100px;
+            background-repeat: repeat-x;
+            animation: wave-flow 3s linear infinite;
+        }
+        
+        .wave-top {
+            /* This is the top part of the wave */
+             top: -1px;
+             transform: scaleX(-1); /* Flip it for variety */
+             animation-duration: 4s;
+        }
+        
+        .wave-bottom {
+            /* This is the bottom, more visible wave */
+            bottom: 0;
+        }
+
+        @keyframes wave-flow {
+            0% {
+                background-position-x: 0;
+            }
+            100% {
+                background-position-x: -800px;
+            }
+        }
+
+        /* --- SVG Ring for other metrics --- */
+        .ring-svg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 90%; /* 90% of parent circle */
+            height: 90%;
+            transform: translate(-50%, -50%) rotate(-90deg); /* Center and start from the top */
+            z-index: 1;
+        }
+
+        .ring-track {
+            fill: none;
+            stroke: #e5e7eb; /* gray-200 */
+            stroke-width: 10; /* Thinner */
+        }
+
+        .ring-progress {
+            fill: none;
+            /* stroke: var(--eco-primary); */
+            stroke-width: 10;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.5s ease-out, stroke 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-100" style="background-color: var(--eco-bg);">
+
+    <!-- Header --><header class="bg-white shadow-md" style="background-color: var(--eco-card-bg);">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <!-- Logo/Title --><div class="flex items-center space-x-2">
+                <!-- Leaf Icon --><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--eco-primary);">
+                    <path d="M11 20A7 7 0 0 1 4 13H2a10 10 0 0 0 10 10zM2 13a10 10 0 0 1 10-10 10 10 0 0 1 10 10h-2a7 7 0 0 0-7-7 7 7 0 0 0-7 7z"></path>
+                    <path d="M12 10a2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2 2 2 0 0 1 2-2z"></path>
+                </svg>
+                <h1 class="text-2xl font-bold" style="color: var(--eco-primary);">
+                    DrishtiCone
+                </h1>
+            </div>
+
+            <!-- Right Side: Subscription & Login --><div class="flex items-center space-x-4">
+                <div class="hidden sm:block">
+                    <span class="text-sm font-medium text-gray-600" data-lang-key="status">Status:</span>
+                    <span class="text-sm font-semibold px-2 py-1 rounded-full" style="background-color: var(--eco-bg); color: var(--eco-primary);" data-lang-key="annualPlan">
+                        Annual Plan
+                    </span>
+                </div>
+                <!-- NEW: Language Toggle Button -->
+                <button id="lang-toggle-button" class="px-4 py-2 text-sm font-semibold rounded-lg" style="color: var(--eco-primary); background-color: var(--eco-bg);">
+                    हिन्दी
+                </button>
+                <button id="login-button" class="px-4 py-2 text-white font-semibold rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-opacity-50" style="background-color: var(--eco-primary); focus:ring: var(--eco-primary);" data-lang-key="login">
+                    Farmer Login
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Dashboard Content --><main class="container mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <!-- Section: Real-time Metrics --><section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4" style="color: var(--eco-text);" data-lang-key="realTime">Real-time Conditions</h2>
+
+            <!-- NEW: Overall Sapling Health Banner --><div class="p-6 rounded-lg shadow-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6" style="background-color: var(--eco-primary); color: white;">
+                <!-- Left: Status --><div class="flex-shrink-0">
+                    <h3 class="text-lg font-medium text-green-200" data-lang-key="healthTitle">Overall Sapling Health</h3>
+                    <!-- MODIFIED: Wrapped value and emoji in a flex container -->
+                    <div class="flex items-center space-x-2">
+                        <span id="health-value" class="text-4xl font-bold">--</span>
+                        <span id="health-emoji" class="text-4xl"></span> <!-- Emoji goes here -->
+                    </div>
+                </div>
+                <!-- Middle: AI Insight --><div class="flex-grow text-center sm:text-left">
+                    <h4 class="font-semibold text-green-200" data-lang-key="aiInsight">AI Insight</h4>
+                    <p id="health-status-text" class="text-sm text-green-100" data-lang-key="calculating">Calculating...</p>
+                </div>
+                <!-- Right: Growth Stage --><div class="flex-shrink-0 text-left sm:text-right">
+                    <h4 class="font-semibold text-green-200" data-lang-key="growthStage">Growth Stage</h4>
+                    <p class="text-sm text-green-100" data-lang-key="growthStageValue">Seedling (Day 24)</p>
+                </div>
+            </div>
+
+            <!-- Grid for 4 Metric Circles --><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                
+                <!-- Metric Card: Soil Moisture (REBUILT) --><div class="metric-circle">
+                    <!-- Wave Background --><div id="moisture-wave" class="wave-container">
+                        <div class="wave wave-top"></div>
+                        <div class="wave wave-bottom"></div>
+                    </div>
+                    <!-- Text Content --><div id="moisture-content" class="metric-circle-content">
+                        <!-- Icon --><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-1">
+                            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0L12 2.69z"></path>
+                        </svg>
+                        <h3 data-lang-key="moisture">Soil Moisture</h3>
+                        <span id="moisture-value" class="value-text">--%</span>
+                        <span id="moisture-status-text" class="status-text" data-lang-key="checking">Checking...</span>
+                    </div>
+                </div>
+
+                <!-- Metric Card: Temperature (REBUILT) --><div class="metric-circle">
+                    <!-- NEW: Heat Shimmer Background --><div id="temp-shimmer" class="heat-shimmer" style="display: none;"></div>
+                    <!-- SVG Ring --><svg class="ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+                        <circle id="temp-ring" class="ring-progress" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"></circle>
+                    </svg>
+                    <!-- Text Content --><div id="temp-content" class="metric-circle-content">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-1">
+                            <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"></path>
+                        </svg>
+                        <h3 data-lang-key="temp">Temperature</h3>
+                        <span id="temp-value" class="value-text">--°C</span>
+                        <span id="temp-status-text" class="status-text" data-lang-key="checking">Checking...</span>
+                    </div>
+                </div>
+
+                <!-- Metric Card: pH Level (REBUILT) --><div class="metric-circle">
+                    <!-- SVG Ring --><svg class="ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+                        <circle id="ph-ring" class="ring-progress" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"></circle>
+                    </svg>
+                    <!-- Text Content --><div id="ph-content" class="metric-circle-content">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-1">
+                            <path d="M21 21H3V3h18v18z"></path><path d="M10 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"></path><path d="M10 16.5a2.5 2.5 0 0 1-5 0"></path><path d="M14.2 14.2a2.5 2.5 0 0 0 0-5"></path><path d="M16.5 10a2.5 2.5 0 0 1 0 5"></path>
+                        </svg>
+                        <h3 data-lang-key="ph">pH Level</h3>
+                        <span id="ph-value" class="value-text">--</span>
+                        <span id="ph-status-text" class="status-text" data-lang-key="checking">Checking...</span>
+                    </div>
+                </div>
+
+                <!-- Metric Card: Nutrient Index (NPK) (REBUILT) --><div class="metric-circle">
+                    <!-- SVG Ring --><svg class="ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+                        <circle id="npk-ring" class="ring-progress" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"></circle>
+                    </svg>
+                    <!-- Text Content --><div id="npk-content" class="metric-circle-content">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-1">
+                            <path d="M4 11a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-6z"></path><path d="M12 8v8"></path><path d="m9 11 3 3 3-3"></path>
+                        </svg>
+                        <h3 data-lang-key="npk">Nutrient Index</h3>
+                        <span id="npk-value" class="value-text">--</span>
+                        <span id="npk-status-text" class="status-text" data-lang-key="checking">Checking...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section: Charts, Alerts & Insights --><section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Data Trends Chart --><div class="lg:col-span-2 p-6 rounded-lg shadow-lg" style="background-color: var(--eco-card-bg);">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-semibold" style="color: var(--eco-text);" data-lang-key="trends">7-Day Trends</h3>
+                    <div class="flex space-x-4">
+                        <span class="flex items-center text-sm"><span class="w-3 h-3 rounded-full bg-blue-500 mr-2"></span><span data-lang-key="chartMoisture">Moisture</span></span>
+                        <span class="flex items-center text-sm"><span class="w-3 h-3 rounded-full bg-red-500 mr-2"></span><span data-lang-key="chartTemp">Temp</span></span>
+                    </div>
+                </div>
+                <div class="h-64 sm:h-80">
+                    <canvas id="trendsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Sidebar: Alerts, Insights, Actions --><div class="flex flex-col space-y-6">
+                <!-- Alerts --><div class="p-6 rounded-lg shadow-lg" style="background-color: var(--eco-card-bg);">
+                    <div class="flex items-center space-x-2 mb-4">
+                        <!-- Alert Icon --><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-red-500">
+                           <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        <h3 class="text-xl font-semibold" style="color: var(--eco-text);" data-lang-key="alerts">Alerts</h3>
+                    </div>
+                    <div id="alerts-container" class="space-y-3 h-32 overflow-y-auto">
+                        <p class="text-gray-500" data-lang-key="noAlerts">No new alerts.</p>
+                        <!-- Alerts will be injected here by JS --></div>
+                </div>
+
+                <!-- Summary Insights --><div class="p-6 rounded-lg shadow-lg" style="background-color: var(--eco-card-bg);">
+                    <div class="flex items-center space-x-2 mb-4">
+                        <!-- Insight Icon --><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-500">
+                            <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="m12 16-4-4 1.41-1.41L12 13.17l5.59-5.58L19 9l-7 7z"></path>
+                        </svg>
+                        <h3 class="text-xl font-semibold" style="color: var(--eco-text);" data-lang-key="summary">Summary Insights</h3>
+                    </div>
+                    <ul id="insights-list" class="space-y-2 list-disc list-inside text-gray-600">
+                        <li data-lang-key="insightStable">Moisture stable this week.</li>
+                        <li data-lang-key="insightNutrients">Nutrient levels are optimal.</li>
+                    </ul>
+                </div>
+
+                <!-- Data Sharing --><div class="p-6 rounded-lg shadow-lg" style="background-color: var(--eco-card-bg);">
+                    <div class="flex items-center space-x-2 mb-4">
+                        <!-- Share Icon --><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--eco-secondary);">
+                            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line>
+                        </svg>
+                        <h3 class="text-xl font-semibold" style="color: var(--eco-text);" data-lang-key="sharing">Data Sharing</h3>
+                    </div>
+                    <p class="text-gray-600 mb-4" data-lang-key="sharingDesc">Export 7-day report for institutional sharing.</p>
+                    <button id="export-button" class="w-full px-4 py-3 text-white font-semibold rounded-lg shadow-sm flex items-center justify-center space-x-2 transition-colors" style="background-color: var(--eco-secondary); focus:ring: var(--eco-secondary);">
+                        <!-- Download Icon --><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span id="export-text" data-lang-key="export">Export as .CSV</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Login Modal --><div id="login-modal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 opacity-0 pointer-events-none">
+        <div class="modal-content bg-white rounded-lg shadow-2xl p-8 w-full max-w-sm transform scale-95">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold" style="color: var(--eco-primary);" data-lang-key="modalTitle">Farmer Portal</h2>
+                <button id="close-modal" class="text-gray-400 hover:text-gray-600">&times;</button>
+            </div>
+            <form>
+                <div class="mb-4">
+                    <label for="username" class="block text-sm font-medium text-gray-700 mb-1" data-lang-key="modalUser">Username / FPO ID</label>
+                    <input type="text" id="username" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2" style="focus:ring: var(--eco-primary);" data-lang-key-placeholder="modalUserId" placeholder="Your ID">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-1" data-lang-key="modalPass">Password</label>
+                    <input type="password" id="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2" style="focus:ring: var(--eco-primary);" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;">
+                </div>
+                <button type="submit" class="w-full py-3 text-white font-semibold rounded-lg shadow-sm" style="background-color: var(--eco-primary);" data-lang-key="login">
+                    Login
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- NEW: I18n Translation Setup ---
+            const translations = {
+                en: {
+                    title: "DrishtiCone Dashboard",
+                    status: "Status:",
+                    annualPlan: "Annual Plan",
+                    login: "Farmer Login",
+                    langToggle: "हिन्दी",
+                    realTime: "Real-time Conditions",
+                    healthTitle: "Overall Sapling Health",
+                    aiInsight: "AI Insight",
+                    growthStage: "Growth Stage",
+                    growthStageValue: "Seedling (Day 24)",
+                    calculating: "Calculating...",
+                    moisture: "Soil Moisture",
+                    temp: "Temperature",
+                    ph: "pH Level",
+                    npk: "Nutrient Index",
+                    checking: "Checking...",
+                    optimal: "Optimal",
+                    attention: "Needs Attention",
+                    critical: "Critical",
+                    healthGood: "Good",
+                    healthFair: "Fair",
+                    healthPoor: "Poor",
+                    insightGood: "All systems optimal. Continue current growth plan.",
+                    insightFair: "One or more metrics need attention. Monitor closely.",
+                    insightPoor: "Multiple critical readings detected. Immediate action recommended.",
+                    trends: "7-Day Trends",
+                    chartMoisture: "Moisture",
+                    chartTemp: "Temp",
+                    chartYMoisture: "Moisture (%)",
+                    chartYTemp: "Temp (°C)",
+                    alerts: "Alerts",
+                    noAlerts: "No new alerts.",
+                    summary: "Summary Insights",
+                    insightStable: "All systems stable.",
+                    insightNutrients: "Nutrient levels are optimal.",
+                    insightTempHigh: "High temperature detected!",
+                    insightMoistureFluct: "Moisture levels fluctuating.",
+                    insightMoistureAttn: "Moisture needs attention.",
+                    insightOtherStable: "Other readings stable.",
+                    sharing: "Data Sharing",
+                    sharingDesc: "Export 7-day report for institutional sharing.",
+                    export: "Export as .CSV",
+                    exporting: "Downloading...",
+                    modalTitle: "Farmer Portal",
+                    modalUser: "Username / FPO ID",
+                    modalPass: "Password",
+                    modalUserId: "Your ID",
+                    alertText: (metric, value, unit) => `CRITICAL: ${metric} reading is ${value}${unit}!`,
+                    metricNames: {
+                        moisture: "Soil Moisture",
+                        temp: "Temperature",
+                        ph: "pH Level",
+                        npk: "Nutrient Index"
+                    }
+                },
+                hi: {
+                    title: "दृष्टिकोन डैशबोर्ड",
+                    status: "स्थिति:",
+                    annualPlan: "वार्षिक योजना",
+                    login: "किसान लॉगिन",
+                    langToggle: "English",
+                    realTime: "वास्तविक समय की स्थितियाँ",
+                    healthTitle: "पौधे का समग्र स्वास्थ्य",
+                    aiInsight: "एआई इनसाइट",
+                    growthStage: "विकास अवस्था",
+                    growthStageValue: "अंकुर (दिन 24)",
+                    calculating: "गणना हो रही है...",
+                    moisture: "मिट्टी की नमी",
+                    temp: "तापमान",
+                    ph: "पीएच स्तर",
+                    npk: "पोषक तत्व सूचकांक",
+                    checking: "जाँच हो रही है...",
+                    optimal: "इष्टतम",
+                    attention: "ध्यान चाहिए",
+                    critical: "गंभीर",
+                    healthGood: "अच्छा",
+                    healthFair: "ठीक",
+                    healthPoor: "खराब",
+                    insightGood: "सभी प्रणालियाँ इष्टतम हैं। वर्तमान विकास योजना जारी रखें।",
+                    insightFair: "एक या अधिक मेट्रिक्स पर ध्यान देने की आवश्यकता है। बारीकी से निगरानी करें।",
+                    insightPoor: "कई गंभीर रीडिंग का पता चला। तत्काल कार्रवाई की सिफारिश की।",
+                    trends: "7-दिवसीय रुझान",
+                    chartMoisture: "नमी",
+                    chartTemp: "तापमान",
+                    chartYMoisture: "नमी (%)",
+                    chartYTemp: "तापमान (°C)",
+                    alerts: "अलर्ट",
+                    noAlerts: "कोई नया अलर्ट नहीं।",
+                    summary: "सारांश अंतर्दृष्टि",
+                    insightStable: "सभी प्रणालियाँ स्थिर हैं।",
+                    insightNutrients: "पोषक तत्वों का स्तर इष्टतम है।",
+                    insightTempHigh: "उच्च तापमान का पता चला!",
+                    insightMoistureFluct: "नमी का स्तर अस्थिर है।",
+                    insightMoistureAttn: "नमी पर ध्यान देने की आवश्यकता है।",
+                    insightOtherStable: "अन्य रीडिंग स्थिर हैं।",
+                    sharing: "डेटा साझा करना",
+                    sharingDesc: "संस्थागत साझाकरण के लिए 7-दिवसीय रिपोर्ट निर्यात करें।",
+                    export: "सीएसवी (.CSV) के रूप में निर्यात करें",
+                    exporting: "डाउनलोड हो रहा है...",
+                    modalTitle: "किसान पोर्टल",
+                    modalUser: "उपयोगकर्ता नाम / एफपीओ आईडी",
+                    modalPass: "पासवर्ड",
+                    modalUserId: "आपकी आईडी",
+                    alertText: (metric, value, unit) => `गंभीर: ${metric} रीडिंग ${value}${unit} है!`,
+                    metricNames: {
+                        moisture: "मिट्टी की नमी",
+                        temp: "तापमान",
+                        ph: "पीएच स्तर",
+                        npk: "पोषक तत्व सूचकांक"
+                    }
+                }
+            };
+            
+            let currentLang = localStorage.getItem('drishtiConeLang') || 'en';
+            const langToggleButton = document.getElementById('lang-toggle-button');
+
+            function setLanguage(lang) {
+                currentLang = lang;
+                localStorage.setItem('drishtiConeLang', lang);
+                const t = translations[lang];
+
+                // Update all elements with data-lang-key
+                document.querySelectorAll('[data-lang-key]').forEach(el => {
+                    const key = el.dataset.langKey;
+                    if (t[key]) {
+                        el.innerText = t[key];
+                    }
+                });
+                
+                // Update elements with data-lang-key-placeholder
+                document.querySelectorAll('[data-lang-key-placeholder]').forEach(el => {
+                    const key = el.dataset.langKeyPlaceholder;
+                    if (t[key]) {
+                        el.placeholder = t[key];
+                    }
+                });
+
+                // Update page title
+                document.title = t.title;
+
+                // Update lang toggle button text
+                langToggleButton.innerText = t.langToggle;
+                
+                // Re-create chart with translated labels
+                createChart();
+                
+                // Update dynamic text that might be on screen
+                updateAllDynamicText(lang);
+            }
+            
+            // --- Chart.js Setup ---
+            const ctx = document.getElementById('trendsChart').getContext('2d');
+            let trendsChart;
+
+            function createChart() {
+                const t = translations[currentLang]; // Get current translations
+                if (trendsChart) {
+                    trendsChart.destroy();
+                }
+                trendsChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'], // These could be translated too if needed
+                        datasets: [
+                            {
+                                label: t.chartYMoisture, // Use translated label
+                                data: [45, 50, 48, 55, 52, 60, 58],
+                                borderColor: 'rgb(59, 130, 246)',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                tension: 0.3,
+                                fill: true,
+                                yAxisID: 'yMoisture',
+                            },
+                            {
+                                label: t.chartYTemp, // Use translated label
+                                data: [22, 24, 23, 25, 28, 27, 26],
+                                borderColor: 'rgb(239, 68, 68)',
+                                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                tension: 0.3,
+                                fill: false,
+                                yAxisID: 'yTemp',
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            yMoisture: {
+                                type: 'linear',
+                                position: 'left',
+                                beginAtZero: false,
+                                min: 20,
+                                max: 80,
+                                title: {
+                                    display: true,
+                                    text: t.chartYMoisture, // Use translated title
+                                    color: 'rgb(59, 130, 246)'
+                                }
+                            },
+                            yTemp: {
+                                type: 'linear',
+                                position: 'right',
+                                beginAtZero: false,
+                                min: 10,
+                                max: 40,
+                                title: {
+                                    display: true,
+                                    text: t.chartYTemp, // Use translated title
+                                    color: 'rgb(239, 68, 68)'
+                                },
+                                grid: {
+                                    drawOnChartArea: false, 
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+
+            // --- Real-time Data Simulation ---
+            const optimalColor = getComputedStyle(document.documentElement).getPropertyValue('--optimal-color'); 
+            const attentionColor = getComputedStyle(document.documentElement).getPropertyValue('--attention-color'); 
+            const criticalColor = getComputedStyle(document.documentElement).getPropertyValue('--critical-color');
+            const moistureOptimalColor = getComputedStyle(document.documentElement).getPropertyValue('--moisture-optimal-color');
+
+            const alertsContainer = document.getElementById('alerts-container');
+            let alertCount = 0;
+
+            const thresholds = {
+                moisture: { crit_low: 25, att_low: 35, att_high: 65, crit_high: 75, min: 0, max: 100 },
+                temp: { crit_low: 10, att_low: 15, att_high: 30, crit_high: 35, min: 0, max: 50 },
+                ph: { crit_low: 5.0, att_low: 5.8, att_high: 7.2, crit_high: 8.0, min: 0, max: 14 },
+                npk: { crit_low: 50, att_low: 80, att_high: 220, crit_high: 250, min: 0, max: 300 }
+            };
+
+            function getStatus(value, { crit_low, att_low, att_high, crit_high }) {
+                const t = translations[currentLang];
+                if (value < crit_low || value > crit_high) {
+                    return { color: criticalColor, text: t.critical, score: 2 };
+                } else if (value < att_low || value > att_high) {
+                    return { color: attentionColor, text: t.attention, score: 1 };
+                } else {
+                    return { color: optimalColor, text: t.optimal, score: 0 };
+                }
+            }
+            
+            const ringCircumference = 2 * Math.PI * 42; 
+
+            function updateWaveCard(id, value, unit, status) {
+                document.getElementById(`${id}-value`).textContent = `${value}${unit}`;
+                document.getElementById(`${id}-status-text`).textContent = status.text; 
+                
+                const wave = document.getElementById(`${id}-wave`);
+                
+                const waveBgColor = (status.color === optimalColor) ? moistureOptimalColor : status.color;
+                wave.style.backgroundColor = waveBgColor;
+                wave.style.top = `${100 - value}%`; 
+
+                if (status.score === 2) { 
+                    createAlert('moisture', value, unit); // Pass key
+                }
+            }
+
+            function updateRingCard(id, value, unit, status, min, max) {
+                document.getElementById(`${id}-value`).textContent = `${value}${unit}`;
+                document.getElementById(`${id}-status-text`).textContent = status.text; 
+
+                const ring = document.getElementById(`${id}-ring`);
+                const percent = Math.max(0, Math.min(1, (value - min) / (max - min)));
+                const offset = ringCircumference * (1 - percent);
+                
+                ring.style.strokeDashoffset = offset;
+                ring.style.strokeDasharray = ringCircumference;
+                ring.style.stroke = status.color;
+
+                const icon = document.getElementById(`${id}-content`).querySelector('svg');
+                if (status.score === 2) { 
+                    icon.classList.add('icon-critical-pulse');
+                    if (id === 'temp') {
+                        document.getElementById('temp-shimmer').style.display = 'block';
+                    }
+                } else {
+                    icon.classList.remove('icon-critical-pulse');
+                    if (id === 'temp') {
+                        document.getElementById('temp-shimmer').style.display = 'none';
+                    }
+                }
+
+                if (status.score === 2) { 
+                    createAlert(id, value, unit); // Pass key
+                }
+            }
+            
+            function createAlert(metricNameKey, value, unit) {
+                const t = translations[currentLang];
+                if (alertCount === 0) {
+                    alertsContainer.innerHTML = ''; 
+                }
+                alertCount++;
+                
+                const alertEl = document.createElement('div');
+                alertEl.className = 'p-3 rounded-lg flex items-center space-x-3 bg-red-100 border border-red-300';
+                
+                const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                icon.setAttribute('width', '20');
+                icon.setAttribute('height', '20');
+                icon.setAttribute('viewBox', '0 0 24 24');
+                icon.setAttribute('fill', 'none');
+                icon.setAttribute('stroke', 'currentColor');
+                icon.setAttribute('stroke-width', '2');
+                icon.setAttribute('stroke-linecap', 'round');
+                icon.setAttribute('stroke-linejoin', 'round');
+                icon.classList.add('text-red-600', 'flex-shrink-0');
+                icon.innerHTML = '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>';
+                
+                const text = document.createElement('p');
+                text.className = 'text-sm text-red-700';
+                
+                const metricName = t.metricNames[metricNameKey];
+                text.textContent = t.alertText(metricName, value, unit);
+
+                alertEl.appendChild(icon);
+                alertEl.appendChild(text);
+                
+                alertsContainer.prepend(alertEl);
+            }
+            
+            // --- NEW: Helper to update all dynamic text on lang change ---
+            function updateAllDynamicText(lang) {
+                const t = translations[lang];
+                
+                // Set "Checking..." or "Calculating..." text
+                document.getElementById('health-status-text').innerText = t.calculating;
+                document.getElementById('health-value').innerText = '--';
+                document.querySelectorAll('.status-text').forEach(el => el.innerText = t.checking);
+                document.querySelectorAll('.value-text').forEach(el => {
+                    if (el.id.includes('temp')) el.innerText = '--°C';
+                    else if (el.id.includes('moisture')) el.innerText = '--%';
+                    else el.innerText = '--';
+                });
+                
+                // Clear alerts and show "No new alerts"
+                if (alertCount === 0) {
+                    alertsContainer.innerHTML = `<p class="text-gray-500" data-lang-key="noAlerts">${t.noAlerts}</p>`;
+                }
+
+                // Update insights
+                const insightsList = document.getElementById('insights-list');
+                insightsList.innerHTML = `
+                    <li data-lang-key="insightStable">${t.insightStable}</li>
+                    <li data-lang-key="insightNutrients">${t.insightNutrients}</li>
+                `;
+                
+                // Update export button
+                document.getElementById('export-text').innerText = t.export;
+            }
+
+
+            function updateDashboard() {
+                const t = translations[currentLang];
+                
+                const moistureVal = (45 + (Math.random() - 0.5) * 40).toFixed(0);
+                const tempVal = (22 + (Math.random() - 0.5) * 20).toFixed(1);
+                const phVal = (6.5 + (Math.random() - 0.5) * 2).toFixed(1);
+                const npkVal = (150 + (Math.random() - 0.5) * 250).toFixed(0);
+
+                const moistureStatus = getStatus(moistureVal, thresholds.moisture);
+                const tempStatus = getStatus(tempVal, thresholds.temp);
+                const phStatus = getStatus(phVal, thresholds.ph);
+                const npkStatus = getStatus(npkVal, thresholds.npk);
+
+                // Use new update functions
+                updateWaveCard('moisture', moistureVal, '%', moistureStatus);
+                updateRingCard('temp', tempVal, '°C', tempStatus, thresholds.temp.min, thresholds.temp.max);
+                updateRingCard('ph', phVal, '', phStatus, thresholds.ph.min, thresholds.ph.max);
+                updateRingCard('npk', npkVal, '', npkStatus, thresholds.npk.min, thresholds.npk.max);
+                
+                // Update Overall Health Card
+                const totalScore = moistureStatus.score + tempStatus.score + phStatus.score + npkStatus.score;
+                const healthValue = document.getElementById('health-value');
+                const healthText = document.getElementById('health-status-text');
+                const healthEmoji = document.getElementById('health-emoji'); 
+
+                if (totalScore >= 3) {
+                    healthValue.textContent = t.healthPoor;
+                    healthEmoji.textContent = '☹️'; 
+                    healthText.textContent = t.insightPoor;
+                    healthValue.classList.remove('text-yellow-300', 'text-white');
+                    healthValue.classList.add('text-red-300');
+                    healthEmoji.classList.remove('text-yellow-300', 'text-white'); 
+                    healthEmoji.classList.add('text-red-300'); 
+
+                } else if (totalScore > 0) {
+                    healthValue.textContent = t.healthFair;
+                    healthEmoji.textContent = '😐'; 
+                    healthText.textContent = t.insightFair;
+                    healthValue.classList.remove('text-red-300', 'text-white');
+                    healthValue.classList.add('text-yellow-300');
+                    healthEmoji.classList.remove('text-red-300', 'text-white'); 
+                    healthEmoji.classList.add('text-yellow-300'); 
+                } else {
+                    healthValue.textContent = t.healthGood;
+                    healthEmoji.textContent = '😊'; 
+                    healthText.textContent = t.insightGood;
+                    healthValue.classList.remove('text-red-300', 'text-yellow-300');
+                    healthValue.classList.add('text-white');
+                    healthEmoji.classList.remove('text-red-300', 'text-yellow-300'); 
+                    healthEmoji.classList.add('text-white'); 
+                }
+                
+                // Update Insights
+                const insightsList = document.getElementById('insights-list');
+                if (tempStatus.score === 2) { 
+                    insightsList.innerHTML = `<li><span class="font-semibold text-red-600" data-lang-key="insightTempHigh">${t.insightTempHigh}</span></li><li data-lang-key="insightMoistureFluct">${t.insightMoistureFluct}</li>`;
+                } else if (moistureStatus.score === 1) { 
+                     insightsList.innerHTML = `<li data-lang-key="insightMoistureAttn">${t.insightMoistureAttn}</li><li data-lang-key="insightOtherStable">${t.insightOtherStable}</li>`;
+                } else {
+                     insightsList.innerHTML = `<li data-lang-key="insightStable">${t.insightStable}</li><li data-lang-key="insightNutrients">${t.insightNutrients}</li>`;
+                }
+            }
+
+            
+            // --- Modal Logic ---
+            const modal = document.getElementById('login-modal');
+            const loginButton = document.getElementById('login-button');
+            const closeModalButton = document.getElementById('close-modal');
+
+            function openModal() {
+                modal.classList.remove('opacity-0', 'pointer-events-none');
+                modal.querySelector('.modal-content').classList.remove('scale-95');
+            }
+
+            function closeModal() {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                modal.querySelector('.modal-content').classList.add('scale-95');
+            }
+
+            loginButton.addEventListener('click', openModal);
+            closeModalButton.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeModal();
+                }
+            });
+
+            // --- Export Button Logic ---
+            const exportButton = document.getElementById('export-button');
+            const exportText = document.getElementById('export-text');
+            
+            exportButton.addEventListener('click', () => {
+                const t = translations[currentLang];
+                const originalText = t.export;
+                exportText.textContent = t.exporting;
+                exportButton.setAttribute('disabled', true);
+                exportButton.style.opacity = '0.7';
+
+                setTimeout(() => {
+                    exportText.textContent = originalText;
+                    exportButton.removeAttribute('disabled');
+                    exportButton.style.opacity = '1';
+                }, 2000);
+            });
+
+            // --- NEW: Language Toggle Event Listener ---
+            langToggleButton.addEventListener('click', () => {
+                const newLang = currentLang === 'en' ? 'hi' : 'en';
+                setLanguage(newLang);
+                
+                // Force-run updateDashboard to get new values with new language
+                updateDashboard(); 
+            });
+            
+            // --- Initial Load ---
+            setLanguage(currentLang); // Set language on load
+            updateDashboard(); // Run once on load to get data
+            setInterval(updateDashboard, 5000); // Start simulation loop
+        });
+    </script>
+</body>
+</html>
+
